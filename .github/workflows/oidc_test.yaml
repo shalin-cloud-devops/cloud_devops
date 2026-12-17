@@ -1,0 +1,22 @@
+name: OIDC Proof
+
+on:
+    workflow_dispatch: # run it manually from the Actions tab
+
+permissions:
+    id-token: write # REQUIRED: lets the job ask GitHub for the OIDC token
+    contents: read
+
+jobs:
+    prove:
+        runs-on: ubuntu-latest
+        environment: production # makes the token's sub say environment:production
+        steps:
+            - name: Log in to AWS via OIDC
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: arn:aws:iam::189324274132:role/terraform_admin_role
+                  aws-region: us-east-1
+
+            - name: Who am I
+              run: aws sts get-caller-identity
