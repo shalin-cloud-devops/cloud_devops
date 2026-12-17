@@ -1,0 +1,57 @@
+name: VPC CI
+
+on:
+    workflow_dispatch:
+
+permissions:
+    id-token: write # request the OIDC token
+    contents: read # checkout the code
+
+env:
+    AWS_REGION: us-east-1
+    TF_WORKING_DIR: ./vpc
+
+concurrency:
+    group: vpc-stack
+    cancel-in-progress: false
+
+jobs:
+    plan:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ${{ env.TF_WORKING_DIR }}
+        steps:
+            - uses: actions/checkout@v4
+            - uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ vars.TERRAFORM_ADMIN_ROLE_ARN }}
+                  aws-region: ${{ env.AWS_REGION }}
+            - uses: hashicorp/setup-terraform@v3
+            - run: terraform init
+            - run: terraform plan -out=tfplan
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: tfplan
+                  path: ${{ env.TF_WORKING_DIR }}/tfplan
+
+    apply:
+        needs: plan
+        runs-on: ubuntu-latest
+        environment: production # the human approval gate
+        defaults:
+            run:
+                working-directory: ${{ env.TF_WORKING_DIR }}
+        steps:
+            - uses: actions/checkout@v4
+            - uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ vars.TERRAFORM_ADMIN_ROLE_ARN }}
+                  aws-region: ${{ env.AWS_REGION }}
+            - uses: hashicorp/setup-terraform@v3
+            - run: terraform init
+            - uses: actions/download-artifact@v4
+              with:
+                  name: tfplan
+                  path: ${{ env.TF_WORKING_DIR }}
+            - run: terraform apply -auto-approve tfplan
