@@ -12,8 +12,12 @@ module "vpc" {
   enable_nat_gateway = true
   single_nat_gateway = true
 
-  enable_dns_support   = true
-  enable_dns_hostnames = true
+  enable_dns_support                              = true
+  enable_dns_hostnames                            = true
+  enable_flow_log                                 = true
+  create_flow_log_cloudwatch_log_group            = true
+  create_flow_log_cloudwatch_iam_role             = true
+  flow_log_cloudwatch_log_group_retention_in_days = 1
 
   tags = {
     Project = "mutual-fund-app"
