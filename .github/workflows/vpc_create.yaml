@@ -6,6 +6,7 @@ on:
 permissions:
     id-token: write # request the OIDC token
     contents: read # checkout the code
+    security-events: write # for checkov plan upload to github
 
 env:
     AWS_REGION: us-east-1
@@ -30,10 +31,26 @@ jobs:
             - uses: hashicorp/setup-terraform@v3
             - run: terraform init
             - run: terraform plan -out=tfplan
+            - run: terraform show -json tfplan > tfplan.json
             - uses: actions/upload-artifact@v4
               with:
                   name: tfplan
                   path: ${{ env.TF_WORKING_DIR }}/tfplan
+
+            - name: Checkov scan
+              uses: bridgecrewio/checkov-action@v12
+              with:
+                  file: vpc/tfplan.json
+                  framework: terraform_plan
+                  output_format: cli,sarif
+                  output_file_path: console,results.sarif
+                  config_file: .checkov.yaml
+
+            - name: Upload SARIF
+              uses: github/codeql-action/upload-sarif@v3
+              if: always()
+              with:
+                  sarif_file: results.sarif
 
     apply:
         needs: plan
